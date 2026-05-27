@@ -1,0 +1,84 @@
+Metadata-Version: 2.4
+Name: network-ai-assistant-backend
+Version: 0.1.0
+Summary: NOC Network AI Assistant Backend Service
+Requires-Python: >=3.11
+Description-Content-Type: text/markdown
+Requires-Dist: fastapi>=0.110.0
+Requires-Dist: uvicorn[standard]>=0.28.0
+Requires-Dist: pydantic[email]>=2.6.4
+Requires-Dist: pydantic-settings>=2.2.1
+Requires-Dist: sqlalchemy[asyncio]>=2.0.28
+Requires-Dist: asyncpg>=0.29.0
+Requires-Dist: google-genai>=0.1.1
+Requires-Dist: pyjwt[crypto]>=2.8.0
+Requires-Dist: alembic>=1.13.1
+Requires-Dist: python-multipart>=0.0.9
+Provides-Extra: dev
+Requires-Dist: pytest>=8.1.1; extra == "dev"
+Requires-Dist: pytest-asyncio>=0.23.5; extra == "dev"
+Requires-Dist: httpx>=0.27.0; extra == "dev"
+Requires-Dist: ruff>=0.3.3; extra == "dev"
+Requires-Dist: mypy>=1.9.0; extra == "dev"
+Requires-Dist: types-pyjwt; extra == "dev"
+
+# Network AI Assistant MVP
+
+An internal, production-grade, secure chat interface for Network Operations Center (NOC) teams to query real-time network telemetry, inventory, alerts, and configurations using Gemini 3.5 Flash via the Google Gen AI SDK.
+
+## Features
+- **Two-Call LLM Pipeline**:
+  - **Call 1 (Intent Extraction)**: Parses user questions into structured JSON intents and filters (running at `temperature = 0`).
+  - **Static Query Routing**: Maps extracted intents to pre-written parameterized SQLAlchemy Core queries (strictly preventing LLM SQL injection).
+  - **Call 2 (Response Formatting)**: Synthesizes raw database outputs back into friendly markdown responses.
+- **Strict Validation**: Evaluates query parameters against allowed schemas and values; short-circuits to a canned response if any violation or out-of-scope intent is detected.
+- **Multi-Role Security**:
+  - General queries run on a **Read-Only role** (`noc_readonly`).
+  - Audit logs are recorded on an **Insert-Only role** (`noc_audit`) strictly limited to adding to the `audit_log` table.
+- **FastAPI Backend**: Asynchronous endpoints, fully typed and checked with Mypy.
+- **React Frontend**: Beautiful Tailwind CSS-styled dashboard containing chat thread, suggested queries, typing status indicators, and collapsible interactive data grids for inspection.
+
+---
+
+## Getting Started
+
+### Prerequisites
+- Docker & Docker Compose
+- Google Gemini API Key
+
+### Configuration
+Create a `.env` file in the root directory (based on `.env.example`):
+```bash
+GEMINI_API_KEY=your-gemini-api-key
+JWT_SECRET=your-secure-jwt-signing-key
+X_API_KEY=noc-dev-secret-key-12345
+```
+
+### Running the System
+Start all services (Database, Backend, Frontend) with:
+```bash
+docker compose up --build
+```
+This command automatically:
+1. Provisions PostgreSQL 16.
+2. Runs the database initializer/seeder (`app.db.seed`) to create roles, configure permissions, create the database schema, and seed 50 devices, 4 locations, and hundreds of related metrics, interfaces, and alerts.
+3. Launches the FastAPI server at `http://localhost:8000`.
+4. Builds the React app and serves it via Nginx on `http://localhost`.
+
+---
+
+## Testing
+
+To run the Pytest suite locally:
+```bash
+cd backend
+python -m venv .venv
+# Activate virtual env:
+# Windows: .venv\Scripts\activate
+# Unix: source .venv/bin/activate
+pip install -e .
+pytest tests/
+```
+
+## Security Design & Data Architecture
+Refer to the implementation code in `backend/app/db/models.py` and `backend/app/query/` for details on static SQL templates and connection security logic.
