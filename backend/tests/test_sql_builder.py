@@ -20,10 +20,10 @@ def test_build_query_device_status() -> None:
     assert compiled.params[device_type_key] == "router"
     assert compiled.params[status_key] == "down"
 
-def test_build_query_interface_metrics() -> None:
+def test_build_query_ping_issues() -> None:
     query = build_query(
-        intent="interface_metrics",
-        filters={"metric": "packet_loss", "operator": "gt", "threshold": 10.0}
+        intent="ping_issues",
+        filters={"ping_status": "packet_loss", "packet_loss_gt": 10.0}
     )
     
     assert isinstance(query, Select)
@@ -31,8 +31,8 @@ def test_build_query_interface_metrics() -> None:
     
     # Check compiled clauses contain the columns and bound parameter
     sql_str = str(compiled)
-    assert "packet_loss_pct >" in sql_str or "packet_loss_pct" in sql_str
-    assert "threshold" in compiled.params or "packet_loss_pct_1" in compiled.params
+    assert "packet_loss_percentage >" in sql_str or "packet_loss_percentage" in sql_str
+    assert "packet_loss_gt" in compiled.params or "packet_loss_percentage_1" in compiled.params
 
 def test_build_query_alert_summary() -> None:
     query = build_query(

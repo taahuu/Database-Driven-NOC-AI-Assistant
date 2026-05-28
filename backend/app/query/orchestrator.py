@@ -60,7 +60,7 @@ async def run_query_pipeline(
         # Step 3: SQL Builder
         query = build_query(intent_name, validated_filters)
         
-        # Compile SQL for audit logging purposes
+        # Compile SQL for logging purposes if needed
         try:
             sql_executed_str = str(
                 query.compile(
@@ -83,10 +83,8 @@ async def run_query_pipeline(
         response_formatting_ms = int((time.time() - formatting_start) * 1000)
 
     except OutOfScopeException as ose:
-        # Short circuit
         print(f"Validation short-circuit triggered: {ose}")
         error_message = f"Out of Scope: {str(ose)}"
-        # Canned response
         answer = CANNED_OUT_OF_SCOPE_RESPONSE
         
     except QueryTimeoutError as qte:
@@ -106,17 +104,15 @@ async def run_query_pipeline(
     try:
         await db_audit.execute(
             audit_log.insert().values(
-                user_id=user_id,
                 user_question=user_question,
-                parsed_intent=parsed_intent,
-                sql_executed=sql_executed_str,
+                detected_intent=parsed_intent.get("intent") if parsed_intent else "out_of_scope",
+                filters_used=parsed_intent.get("filters") if parsed_intent else {},
+                response_summary=answer,
                 row_count=row_count,
-                latency_ms=total_ms,
-                error_message=error_message,
                 created_at=datetime.now(timezone.utc),
+                user_id=user_id
             )
         )
-        # Commit manually since we are using connection directly
         await db_audit.commit()
     except Exception as audit_err:
         print(f"Failed to record transaction audit log: {audit_err}")

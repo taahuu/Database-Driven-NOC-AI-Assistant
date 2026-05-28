@@ -21,6 +21,10 @@ class Settings(BaseSettings):
         default="",
         description="Google Gemini developer API Key."
     )
+    OPENAI_API_KEY: str = Field(
+        default="",
+        description="OpenAI API Key."
+    )
     JWT_SECRET: str = Field(
         default="noc_secret_signing_key_default_123",
         description="Secret key for signing corporate SSO session tokens."

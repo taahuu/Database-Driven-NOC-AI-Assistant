@@ -1,28 +1,27 @@
 import json
 from typing import Dict, Any
-from google.genai import types
-from app.llm.client import client, GEMINI_MODEL
+from app.llm.client import client, OPENAI_MODEL
 from app.llm.prompts import INTENT_EXTRACTION_PROMPT
 
 async def extract_intent(user_question: str) -> Dict[str, Any]:
     """
-    Call 1 of the pipeline: Asynchronously send the user question to Gemini
-    with temperature=0.0 and response_mime_type="application/json" to parse
+    Call 1 of the pipeline: Asynchronously send the user question to OpenAI
+    with temperature=0.0 and response_format={"type": "json_object"} to parse
     the query into a structured intent and filter parameters.
     """
     try:
-        response = await client.aio.models.generate_content(
-            model=GEMINI_MODEL,
-            contents=user_question,
-            config=types.GenerateContentConfig(
-                system_instruction=INTENT_EXTRACTION_PROMPT,
-                temperature=0.0,
-                response_mime_type="application/json",
-            )
+        response = await client.chat.completions.create(
+            model=OPENAI_MODEL,
+            messages=[
+                {"role": "system", "content": INTENT_EXTRACTION_PROMPT},
+                {"role": "user", "content": user_question}
+            ],
+            temperature=0.0,
+            response_format={"type": "json_object"}
         )
         
         # Parse the JSON response
-        text_content = response.text or "{}"
+        text_content = response.choices[0].message.content or "{}"
         parsed_json = json.loads(text_content.strip())
         
         # Enforce basic keys exist

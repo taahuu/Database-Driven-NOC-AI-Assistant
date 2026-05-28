@@ -1,31 +1,31 @@
 import React from 'react';
-import { HelpCircle, Network, AlertOctagon, Activity, FileText } from 'lucide-react';
+import { HelpCircle, Network, AlertOctagon, Activity } from 'lucide-react';
 
 const SUGGESTED_QUERIES = [
   {
-    category: "Status",
+    category: "Devices & Status",
     icon: <Network size={14} className="text-noc-success" />,
     queries: [
-      { text: "Show me all router devices that are down", label: "Down Routers" },
-      { text: "List all devices in SFO-02 location", label: "SFO Inventory" },
+      { text: "Show all down devices", label: "Down Devices" },
+      { text: "Show unavailable devices", label: "Unavailable Devices" },
+      { text: "Show all devices at San Francisco Headquarters", label: "Devices in SF" },
     ]
   },
   {
-    category: "Telemetry",
-    icon: <Activity size={14} className="text-noc-primary" />,
-    queries: [
-      { text: "Which interfaces have packet loss greater than 5%?", label: "Interface Loss" },
-      { text: "Show devices with memory usage greater than 80%", label: "High Memory Devs" },
-      { text: "What is the current uptime of nyc-rt-01?", label: "Uptime nyc-rt-01" },
-    ]
-  },
-  {
-    category: "Alerts & Configs",
+    category: "Issues",
     icon: <AlertOctagon size={14} className="text-noc-danger" />,
     queries: [
-      { text: "Show all active critical alerts", label: "Critical Alerts" },
-      { text: "Provide a summary of active alerts", label: "Alert Summary" },
-      { text: "List config changes made by admin", label: "Admin Changes" },
+      { text: "Show ping issues", label: "Ping Issues" },
+      { text: "Show package issues", label: "Package Issues" },
+      { text: "Show devices with packet loss above 10%", label: "High Packet Loss" },
+    ]
+  },
+  {
+    category: "Alerts & Metrics",
+    icon: <Activity size={14} className="text-noc-primary" />,
+    queries: [
+      { text: "Show active critical alerts", label: "Critical Alerts" },
+      { text: "Show network metrics for router R1", label: "R1 Metrics" },
     ]
   }
 ];

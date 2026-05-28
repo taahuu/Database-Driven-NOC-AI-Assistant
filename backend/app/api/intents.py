@@ -12,68 +12,85 @@ async def list_supported_intents() -> Dict[str, List[Dict[str, Any]]]:
     return {
         "intents": [
             {
-                "name": "device_status",
-                "description": "Fetch current status (up, down, degraded) for devices.",
-                "allowed_filters": {
-                    "device_type": ["router", "switch", "firewall", "ap", "load_balancer"],
-                    "status": ["up", "down", "degraded"]
-                }
-            },
-            {
                 "name": "device_inventory",
-                "description": "Search devices by hardware inventory filters (serial number, location, etc.).",
+                "description": "Fetch inventory details from devices table.",
                 "allowed_filters": {
-                    "device_type": "string (router/switch/etc.)",
-                    "vendor": "string (e.g. Cisco/Juniper)",
-                    "location": "string (site code SFO-02 / site name SFO)"
+                    "hostname": "string (e.g. R1)",
+                    "ip_address": "string",
+                    "location": "string (e.g. SFO)",
+                    "status": ["up", "down", "degraded", "unavailable"],
+                    "device_type": ["router", "switch", "firewall", "ap", "load_balancer"]
                 }
             },
             {
-                "name": "interface_metrics",
-                "description": "Query specific interface error rates, packet loss, or utilization thresholds.",
+                "name": "device_status",
+                "description": "Fetch status (up, down, degraded, unavailable) for devices.",
                 "allowed_filters": {
-                    "metric": ["packet_loss", "errors", "utilization"],
-                    "operator": ["gt", "lt", "eq", "gte", "lte"],
-                    "threshold": "number (0 to 10000)"
+                    "hostname": "string",
+                    "ip_address": "string",
+                    "location": "string",
+                    "status": ["up", "down", "degraded", "unavailable"],
+                    "device_type": ["router", "switch", "firewall", "ap", "load_balancer"]
                 }
             },
             {
-                "name": "device_metrics",
-                "description": "Query live CPU usage, memory utilization, or uptime ranges.",
+                "name": "package_status",
+                "description": "Check versions or statuses of packages installed on devices.",
                 "allowed_filters": {
-                    "metric": ["cpu_usage", "memory_usage", "uptime_seconds"],
-                    "operator": ["gt", "lt", "eq", "gte", "lte"],
-                    "threshold": "number"
+                    "hostname": "string",
+                    "package_name": "string",
+                    "status": "string"
                 }
             },
             {
-                "name": "config_changes",
-                "description": "Search historical config updates made by administrators or automation tools.",
+                "name": "package_issues",
+                "description": "List packages that have active issues (issue_detected = true).",
                 "allowed_filters": {
-                    "changed_by": "string (username)",
-                    "change_type": "string (vlan_update/interface_description)",
-                    "date": "string in YYYY-MM-DD format"
+                    "hostname": "string",
+                    "package_name": "string"
+                }
+            },
+            {
+                "name": "ping_status",
+                "description": "Check latency and status of ping checks from the database.",
+                "allowed_filters": {
+                    "hostname": "string",
+                    "ip_address": "string",
+                    "ping_status": ["healthy", "down", "high_latency", "packet_loss"]
+                }
+            },
+            {
+                "name": "ping_issues",
+                "description": "Search for devices with packet loss or latency issues in the database.",
+                "allowed_filters": {
+                    "hostname": "string",
+                    "ip_address": "string",
+                    "ping_status": ["healthy", "down", "high_latency", "packet_loss"],
+                    "issue_type": "string",
+                    "packet_loss_gt": "number (0.0 to 100.0)"
+                }
+            },
+            {
+                "name": "network_metrics",
+                "description": "Query CPU, memory, uptime, bandwidth, and temperature metrics.",
+                "allowed_filters": {
+                    "hostname": "string",
+                    "device_id": "number"
                 }
             },
             {
                 "name": "active_alerts",
-                "description": "List currently active network alerts sorted by severity.",
+                "description": "List active critical/warning/info alarms.",
                 "allowed_filters": {
+                    "hostname": "string",
                     "severity": ["critical", "warning", "info"],
-                    "alert_type": "string (device_unreachable/high_cpu_usage)"
+                    "alert_type": "string"
                 }
             },
             {
                 "name": "alert_summary",
-                "description": "Get summary count groupings of all active alerts.",
+                "description": "Get summary count groupings of active alerts.",
                 "allowed_filters": {}
-            },
-            {
-                "name": "device_uptime",
-                "description": "Get current uptime metric values for a specific hostname.",
-                "allowed_filters": {
-                    "hostname": "string (hostname e.g. nyc-router-01)"
-                }
             }
         ]
     }

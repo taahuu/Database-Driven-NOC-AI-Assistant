@@ -3,8 +3,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import List, Dict, Any
 
-from google.genai import types
-from app.llm.client import client, GEMINI_MODEL
+from app.llm.client import client, OPENAI_MODEL
 from app.llm.prompts import RESPONSE_FORMATTING_PROMPT
 
 
@@ -63,16 +62,16 @@ Database Records (JSON):
 """
 
     try:
-        response = await client.aio.models.generate_content(
-            model=GEMINI_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=RESPONSE_FORMATTING_PROMPT,
-                temperature=0.1,  # Keep temperature low for formatting fidelity
-            )
+        response = await client.chat.completions.create(
+            model=OPENAI_MODEL,
+            messages=[
+                {"role": "system", "content": RESPONSE_FORMATTING_PROMPT},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.1,  # Keep temperature low for formatting fidelity
         )
 
-        text = response.text if response.text else None
+        text = response.choices[0].message.content if response.choices[0].message.content else None
         if text:
             return text.strip()
 

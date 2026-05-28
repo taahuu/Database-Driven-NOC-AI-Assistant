@@ -5,11 +5,11 @@ def test_validate_valid_device_status() -> None:
     # Test valid combination
     res = validate_intent_and_filters(
         intent="device_status",
-        filters={"device_type": "router", "status": "up"}
+        filters={"device_type": "router", "status": "unavailable"}
     )
     assert res["intent"] == "device_status"
     assert res["filters"]["device_type"] == "router"
-    assert res["filters"]["status"] == "up"
+    assert res["filters"]["status"] == "unavailable"
 
 def test_validate_invalid_device_status_filters() -> None:
     # Invalid device_type value
@@ -30,59 +30,52 @@ def test_validate_invalid_device_status_filters() -> None:
     with pytest.raises(OutOfScopeException):
         validate_intent_and_filters(
             intent="device_status",
-            filters={"device_type": "router", "vendor": "Cisco"}
+            filters={"device_type": "router", "non_existent_key": "someval"}
         )
 
-def test_validate_interface_metrics_bounds() -> None:
-    # Valid interface metric threshold (packet loss %)
+def test_validate_ping_issues_bounds() -> None:
+    # Valid ping issue packet loss filter
     res = validate_intent_and_filters(
-        intent="interface_metrics",
-        filters={"metric": "packet_loss", "operator": "gt", "threshold": 5.5}
+        intent="ping_issues",
+        filters={"ping_status": "packet_loss", "packet_loss_gt": 10.5}
     )
-    assert res["intent"] == "interface_metrics"
-    assert res["filters"]["threshold"] == 5.5
+    assert res["intent"] == "ping_issues"
+    assert res["filters"]["packet_loss_gt"] == 10.5
     
-    # Invalid operator
+    # Invalid packet loss threshold (> 100)
     with pytest.raises(OutOfScopeException):
         validate_intent_and_filters(
-            intent="interface_metrics",
-            filters={"metric": "packet_loss", "operator": "multiply", "threshold": 5}
-        )
-
-    # Threshold too high (limit is 10000)
-    with pytest.raises(OutOfScopeException):
-        validate_intent_and_filters(
-            intent="interface_metrics",
-            filters={"metric": "packet_loss", "operator": "gt", "threshold": 12000}
+            intent="ping_issues",
+            filters={"packet_loss_gt": 105.0}
         )
         
-    # Threshold too low
+    # Invalid packet loss threshold (< 0)
     with pytest.raises(OutOfScopeException):
         validate_intent_and_filters(
-            intent="interface_metrics",
-            filters={"metric": "packet_loss", "operator": "gt", "threshold": -1}
+            intent="ping_issues",
+            filters={"packet_loss_gt": -2.0}
         )
 
-def test_validate_device_metrics_bounds() -> None:
-    # Valid CPU threshold
+def test_validate_active_alerts_severity() -> None:
+    # Valid alerts severity
     res = validate_intent_and_filters(
-        intent="device_metrics",
-        filters={"metric": "cpu_usage", "operator": "gte", "threshold": 95}
+        intent="active_alerts",
+        filters={"severity": "critical", "alert_type": "device_unreachable"}
     )
-    assert res["filters"]["threshold"] == 95.0
+    assert res["filters"]["severity"] == "critical"
     
-    # Invalid CPU threshold (out of percentage bounds 0-100)
+    # Invalid severity value
     with pytest.raises(OutOfScopeException):
         validate_intent_and_filters(
-            intent="device_metrics",
-            filters={"metric": "cpu_usage", "operator": "gt", "threshold": 105}
+            intent="active_alerts",
+            filters={"severity": "very_high"}
         )
 
 def test_validate_out_of_scope_intent() -> None:
     # Entirely unsupported intent
     with pytest.raises(OutOfScopeException):
         validate_intent_and_filters(
-            intent="delete_all_databases",
+            intent="drop_table_devices",
             filters={}
         )
         

@@ -1,0 +1,28 @@
+# Environments
+.env
+.env.local
+.venv/
+env/
+venv/
+ENV/
+
+# Python caching
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Database files
+*.db
+*.sqlite
+noc_local.db
+
+# Node dependencies & builds
+node_modules/
+dist/
+
+# IDE configurations
+.vscode/
+.idea/
+.DS_Store
+*.log

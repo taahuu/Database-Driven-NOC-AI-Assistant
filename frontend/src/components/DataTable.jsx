@@ -88,21 +88,21 @@ export function DataTable({ data }) {
     if (val === null || val === undefined) return <span className="text-slate-600">-</span>;
 
     // Status styling
-    if (col.toLowerCase() === 'status' || col.toLowerCase() === 'interface_status') {
+    if (col.toLowerCase().includes('status')) {
       const lowerStatus = String(val).toLowerCase();
-      if (lowerStatus === 'up' || lowerStatus === 'active') {
+      if (lowerStatus === 'up' || lowerStatus === 'active' || lowerStatus === 'healthy') {
         return (
           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-noc-success/20 text-noc-success border border-noc-success/30">
             {val}
           </span>
         );
-      } else if (lowerStatus === 'down' || lowerStatus === 'inactive') {
+      } else if (lowerStatus === 'down' || lowerStatus === 'inactive' || lowerStatus === 'failed' || lowerStatus === 'unavailable') {
         return (
           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-noc-danger/20 text-noc-danger border border-noc-danger/30">
             {val}
           </span>
         );
-      } else if (lowerStatus === 'degraded' || lowerStatus === 'warning') {
+      } else if (lowerStatus === 'degraded' || lowerStatus === 'warning' || lowerStatus === 'error' || lowerStatus === 'high_latency' || lowerStatus === 'packet_loss') {
         return (
           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-noc-warning/20 text-noc-warning border border-noc-warning/30">
             {val}

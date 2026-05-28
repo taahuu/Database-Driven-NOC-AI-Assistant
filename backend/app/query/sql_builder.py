@@ -1,11 +1,10 @@
 from typing import Dict, Any
-from sqlalchemy import func, desc
+from sqlalchemy import func, desc, and_
 from app.db.models import (
     devices,
-    locations,
-    interfaces,
-    device_metrics,
-    config_changes,
+    packages,
+    ping_issues,
+    network_metrics,
     alerts,
 )
 from app.query import sql_templates
@@ -17,96 +16,88 @@ def build_query(intent: str, filters: Dict[str, Any]) -> Any:
     """
     intent = intent.lower()
 
-    if intent == "device_status":
-        query = sql_templates.DEVICE_STATUS_BASE
-        if "device_type" in filters:
-            query = query.where(devices.c.device_type == filters["device_type"])
+    if intent == "device_inventory":
+        query = sql_templates.DEVICE_INVENTORY_BASE
+        if "hostname" in filters:
+            query = query.where(devices.c.hostname.ilike(func.concat("%", filters["hostname"], "%")))
+        if "ip_address" in filters:
+            query = query.where(devices.c.ip_address.ilike(func.concat("%", filters["ip_address"], "%")))
+        if "location" in filters:
+            query = query.where(devices.c.location.ilike(func.concat("%", filters["location"], "%")))
         if "status" in filters:
             query = query.where(devices.c.status == filters["status"])
-        return query.order_by(devices.c.hostname)
-
-    elif intent == "device_inventory":
-        query = sql_templates.DEVICE_INVENTORY_BASE
         if "device_type" in filters:
             query = query.where(devices.c.device_type == filters["device_type"])
-        if "vendor" in filters:
-            # Safe case-insensitive substring match using bind parameters
-            query = query.where(devices.c.vendor.ilike(func.concat("%", filters["vendor"], "%")))
-        if "location" in filters:
-            loc = filters["location"]
-            query = query.where(
-                (locations.c.site_code.ilike(func.concat("%", loc, "%"))) |
-                (locations.c.site_name.ilike(func.concat("%", loc, "%")))
-            )
         return query.order_by(devices.c.hostname)
 
-    elif intent == "interface_metrics":
-        query = sql_templates.INTERFACE_METRICS_BASE
-        
-        # Map logical metric name to actual DB columns
-        metric_col_map = {
-            "packet_loss": interfaces.c.packet_loss_pct,
-            "errors": interfaces.c.error_count,
-            "utilization": interfaces.c.utilization_pct,
-        }
-        
-        metric_col = metric_col_map[filters["metric"]]
-        op = filters["operator"]
-        threshold = filters["threshold"]
-        
-        if op == "gt":
-            query = query.where(metric_col > threshold)
-        elif op == "lt":
-            query = query.where(metric_col < threshold)
-        elif op == "eq":
-            query = query.where(metric_col == threshold)
-        elif op == "gte":
-            query = query.where(metric_col >= threshold)
-        elif op == "lte":
-            query = query.where(metric_col <= threshold)
-            
-        return query.order_by(desc(metric_col))
+    elif intent == "device_status":
+        query = sql_templates.DEVICE_STATUS_BASE
+        if "hostname" in filters:
+            query = query.where(devices.c.hostname.ilike(func.concat("%", filters["hostname"], "%")))
+        if "ip_address" in filters:
+            query = query.where(devices.c.ip_address.ilike(func.concat("%", filters["ip_address"], "%")))
+        if "location" in filters:
+            query = query.where(devices.c.location.ilike(func.concat("%", filters["location"], "%")))
+        if "status" in filters:
+            query = query.where(devices.c.status == filters["status"])
+        if "device_type" in filters:
+            query = query.where(devices.c.device_type == filters["device_type"])
+        return query.order_by(devices.c.hostname)
 
-    elif intent == "device_metrics":
-        query = sql_templates.DEVICE_METRICS_BASE
-        
-        # Map logical metric name to actual DB columns
-        metric_col_map = {
-            "cpu_usage": device_metrics.c.cpu_usage,
-            "memory_usage": device_metrics.c.memory_usage,
-            "uptime_seconds": device_metrics.c.uptime_seconds,
-        }
-        
-        metric_col = metric_col_map[filters["metric"]]
-        op = filters["operator"]
-        threshold = filters["threshold"]
-        
-        if op == "gt":
-            query = query.where(metric_col > threshold)
-        elif op == "lt":
-            query = query.where(metric_col < threshold)
-        elif op == "eq":
-            query = query.where(metric_col == threshold)
-        elif op == "gte":
-            query = query.where(metric_col >= threshold)
-        elif op == "lte":
-            query = query.where(metric_col <= threshold)
-            
-        return query.order_by(desc(metric_col))
+    elif intent == "package_status":
+        query = sql_templates.PACKAGE_STATUS_BASE
+        if "hostname" in filters:
+            query = query.where(devices.c.hostname.ilike(func.concat("%", filters["hostname"], "%")))
+        if "package_name" in filters:
+            query = query.where(packages.c.package_name.ilike(func.concat("%", filters["package_name"], "%")))
+        if "status" in filters:
+            query = query.where(packages.c.status == filters["status"])
+        return query.order_by(devices.c.hostname, packages.c.package_name)
 
-    elif intent == "config_changes":
-        query = sql_templates.CONFIG_CHANGES_BASE
-        if "changed_by" in filters:
-            query = query.where(config_changes.c.changed_by == filters["changed_by"])
-        if "change_type" in filters:
-            query = query.where(config_changes.c.change_type == filters["change_type"])
-        if "date" in filters:
-            # Compare only the date portion
-            query = query.where(func.date(config_changes.c.changed_at) == func.date(filters["date"]))
-        return query.order_by(desc(config_changes.c.changed_at))
+    elif intent == "package_issues":
+        query = sql_templates.PACKAGE_ISSUES_BASE
+        if "hostname" in filters:
+            query = query.where(devices.c.hostname.ilike(func.concat("%", filters["hostname"], "%")))
+        if "package_name" in filters:
+            query = query.where(packages.c.package_name.ilike(func.concat("%", filters["package_name"], "%")))
+        return query.order_by(devices.c.hostname, packages.c.package_name)
+
+    elif intent == "ping_status":
+        query = sql_templates.PING_STATUS_BASE
+        if "hostname" in filters:
+            query = query.where(devices.c.hostname.ilike(func.concat("%", filters["hostname"], "%")))
+        if "ip_address" in filters:
+            query = query.where(ping_issues.c.ip_address.ilike(func.concat("%", filters["ip_address"], "%")))
+        if "ping_status" in filters:
+            query = query.where(ping_issues.c.ping_status == filters["ping_status"])
+        return query.order_by(devices.c.hostname)
+
+    elif intent == "ping_issues":
+        query = sql_templates.PING_ISSUES_BASE
+        if "hostname" in filters:
+            query = query.where(devices.c.hostname.ilike(func.concat("%", filters["hostname"], "%")))
+        if "ip_address" in filters:
+            query = query.where(ping_issues.c.ip_address.ilike(func.concat("%", filters["ip_address"], "%")))
+        if "ping_status" in filters:
+            query = query.where(ping_issues.c.ping_status == filters["ping_status"])
+        if "issue_type" in filters:
+            query = query.where(ping_issues.c.issue_type == filters["issue_type"])
+        if "packet_loss_gt" in filters:
+            query = query.where(ping_issues.c.packet_loss_percentage > filters["packet_loss_gt"])
+        return query.order_by(devices.c.hostname)
+
+    elif intent == "network_metrics":
+        query = sql_templates.NETWORK_METRICS_BASE
+        if "hostname" in filters:
+            query = query.where(devices.c.hostname.ilike(func.concat("%", filters["hostname"], "%")))
+        if "device_id" in filters:
+            query = query.where(network_metrics.c.device_id == filters["device_id"])
+        return query.order_by(desc(network_metrics.c.recorded_at))
 
     elif intent == "active_alerts":
         query = sql_templates.ACTIVE_ALERTS_BASE
+        if "hostname" in filters:
+            query = query.where(devices.c.hostname.ilike(func.concat("%", filters["hostname"], "%")))
         if "severity" in filters:
             query = query.where(alerts.c.severity == filters["severity"])
         if "alert_type" in filters:
@@ -114,14 +105,7 @@ def build_query(intent: str, filters: Dict[str, Any]) -> Any:
         return query.order_by(desc(alerts.c.created_at))
 
     elif intent == "alert_summary":
-        # Returns summary grouped count
         return sql_templates.ALERT_SUMMARY_SEVERITY
-
-    elif intent == "device_uptime":
-        query = sql_templates.DEVICE_UPTIME_BASE
-        if "hostname" in filters:
-            query = query.where(devices.c.hostname == filters["hostname"])
-        return query.order_by(desc(device_metrics.c.recorded_at)).limit(1)
 
     else:
         raise ValueError(f"Unsupported query intent mapping: {intent}")

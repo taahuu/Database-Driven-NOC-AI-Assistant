@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import health, query, intents
+from app.api import health, query, intents, devices, packages, ping, alerts, metrics
 from app.config import settings
 
 app = FastAPI(
@@ -26,6 +26,11 @@ app.include_router(health.router)
 # Versioned APIs mounted under `/api/v1`
 app.include_router(query.router, prefix="/api/v1")
 app.include_router(intents.router, prefix="/api/v1")
+app.include_router(devices.router, prefix="/api/v1")
+app.include_router(packages.router, prefix="/api/v1")
+app.include_router(ping.router, prefix="/api/v1")
+app.include_router(alerts.router, prefix="/api/v1")
+app.include_router(metrics.router, prefix="/api/v1")
 
 @app.get("/")
 async def root() -> dict:

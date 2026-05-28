@@ -6,7 +6,7 @@
 [![React](https://img.shields.io/badge/React-18-blue.svg)](https://react.dev/)
 [![Docker](https://img.shields.io/badge/Docker-Compose-blue.svg)](https://www.docker.com/)
 
-An internal, production-grade, secure chat interface for Network Operations Center (NOC) teams to query real-time network telemetry, inventory, alerts, and configurations. Powered by **Gemini 3.5 Flash** using the **Google Gen AI SDK**.
+An internal, production-grade, secure chat interface for Network Operations Center (NOC) teams to query database-driven network telemetry, inventory, alerts, and package details. Powered by **Gemini 3.5 Flash** using the **Google Gen AI SDK**.
 
 ---
 
@@ -14,7 +14,7 @@ An internal, production-grade, secure chat interface for Network Operations Cent
 
 Network Operations Center (NOC) teams need real-time, read-only access to network data. Writing raw SQL is error-prone, and granting direct database access is a security risk. Letting an LLM execute dynamic SQL or write its own queries introduces severe security threats like SQL injection and hallucinated tables.
 
-The **Network AI Assistant** solves this by using a **secure, parameter-validated, two-call LLM pipeline**. Instead of generating SQL, the LLM extracts the user's intent and parameters into a structured schema. The backend maps this intent to pre-defined, parameterized SQLAlchemy Core queries, ensuring database operations are 100% safe and auditable.
+The **Network AI Assistant** solves this by using a **secure, parameter-validated, two-call LLM pipeline**. Instead of generating SQL, the LLM extracts the user's intent and parameters into a structured schema. The backend validates these filters using Pydantic and executes pre-defined, parameterized SQLAlchemy Core queries. This database-driven flow ensures database operations are 100% safe, fast, and fully auditable.
 
 ---
 
@@ -31,12 +31,12 @@ sequenceDiagram
     participant BE as FastAPI Backend
     participant Gemini as Gemini 3.5 Flash
     participant DB as PostgreSQL
-
-    User->>FE: Ask: "Show down routers in Dallas"
+ 
+    User->>FE: Ask: "Show down routers"
     FE->>BE: POST /api/v1/query (User Question + JWT/API Key)
     Note over BE: Validate User Session & Rate Limits
     BE->>Gemini: LLM Call 1: Extract Intent & Filters (temperature=0)
-    Gemini-->>BE: Returns Structured JSON (e.g., Intent: device_status, location: "DFW", status: "down")
+    Gemini-->>BE: Returns Structured JSON (e.g., Intent: device_status, status: "down")
     Note over BE: Validate Intent Filters using Pydantic<br/>(Short-circuits if out-of-bounds or malicious)
     BE->>DB: Execute Parameterized static SQL (noc_readonly connection)
     DB-->>BE: Returns raw rows
@@ -47,7 +47,7 @@ sequenceDiagram
     FE->>User: Display Chat bubble + Interactive Data Grid
 ```
 
-*   **Call 1 (Intent Extraction)**: Takes the user's query and maps it to a strict Pydantic schema representing whitelisted intents (e.g. `device_inventory`, `active_alerts`, `device_metrics`).
+*   **Call 1 (Intent Extraction)**: Takes the user's query and maps it to a strict Pydantic schema representing whitelisted intents (e.g. `device_inventory`, `ping_issues`, `network_metrics`).
 *   **Filter Validation**: Pydantic models validate constraints (e.g., preventing CPU threshold limits > 100%, sanitizing inputs).
 *   **Static Query Building**: Backend maps the validated intent to a static, pre-written parameterized SQLAlchemy Core query.
 *   **Call 2 (Response Formatting)**: Formats the raw DB query output and original question into a user-friendly Markdown response.
@@ -80,9 +80,9 @@ NOC/
 │   │   ├── main.py           # Application entrypoint & middleware registrations
 │   │   ├── config.py         # Pydantic BaseSettings config parser
 │   │   ├── dependencies.py   # FastAPI dependency injections (auth, sessions, rate limits)
-│   │   ├── api/              # Route controllers (health, query, intents metadata)
+│   │   ├── api/              # Route controllers (health, query, intents metadata, REST endpoints)
 │   │   ├── auth/             # JWT SSO validation & fallback API Key middleware
-│   │   ├── db/               # SQLAlchemy metadata, database seeding, session managers
+│   │   ├── db/               # SQLAlchemy metadata, database repository, seeding, session managers
 │   │   ├── llm/              # Google Gen AI client wrapper, intent extraction & formatting
 │   │   └── query/            # Validation, static SQL templates, execution engine, orchestrator
 │   └── tests/                # Unit test suites (Pytest)
@@ -95,101 +95,79 @@ NOC/
 │   └── src/
 │       ├── main.jsx          # React app mount point
 │       ├── App.jsx           # App layout container, theme controls, and API auth context
-│       ├── index.css         # Styling directives and custom visual effects
-│       ├── components/       # UI Components (Header, Messages, suggested prompts, data tables)
-│       ├── hooks/            # Custom React hooks (useChat, useAuth)
-│       └── services/         # API HTTP fetch service client
-│
-└── nginx/                    # Reverse Proxy configurations
-    └── nginx.conf            # Route proxy rule maps (routing /api/ requests to backend)
+│       ├── index.css         # Styling directives and visual dashboard design
+│       └── components/       # UI Components (Header, Messages, suggested prompts, data tables)
 ```
 
 ---
 
 ## 📊 Database Schema
 
-The PostgreSQL database contains **7 schemas** modeling a typical network infrastructure:
-
-```mermaid
-erGuide-like notation:
-locations ||--o{ devices : "hosts"
-devices ||--o{ interfaces : "contains"
-devices ||--o{ device_metrics : "records"
-devices ||--o{ config_changes : "tracks"
-devices ||--o{ alerts : "raises"
-```
+The database contains **6 tables** modeling the NOC environment:
 
 ```mermaid
 erDiagram
-    locations ||--o{ devices : "hosts"
-    devices ||--o{ interfaces : "contains"
-    devices ||--o{ device_metrics : "records"
-    devices ||--o{ config_changes : "tracks"
-    devices ||--o{ alerts : "raises"
-
-    locations {
-        int id PK
-        string site_name
-        string site_code UK
-        text address
-        datetime created_at
-    }
+    devices ||--o{ packages : "installed"
+    devices ||--o{ ping_issues : "monitored"
+    devices ||--o{ network_metrics : "recorded"
+    devices ||--o{ alerts : "raised"
 
     devices {
-        int id PK
+        int device_id PK
         string hostname UK
         string ip_address
         string device_type
         string vendor
         string model
-        string os_version
-        string serial_number
-        int location_id FK
+        string location
         string status
         datetime last_seen
         datetime created_at
         datetime updated_at
     }
 
-    interfaces {
-        int id PK
+    packages {
+        int package_id PK
         int device_id FK
-        string interface_name UK
+        string package_name
+        string package_type
+        string version
         string status
-        int speed_mbps
-        text description
-        string ip_address
-        numeric packet_loss_pct
-        int error_count
-        numeric utilization_pct
-        datetime last_updated
+        boolean issue_detected
+        text issue_description
+        datetime last_checked
+        datetime created_at
+        datetime updated_at
     }
 
-    device_metrics {
-        int id PK
+    ping_issues {
+        int ping_id PK
+        int device_id FK
+        string ip_address
+        string ping_status
+        numeric latency_ms
+        numeric packet_loss_percentage
+        string issue_type
+        text issue_description
+        datetime checked_at
+    }
+
+    network_metrics {
+        int metric_id PK
         int device_id FK
         numeric cpu_usage
         numeric memory_usage
-        bigint uptime_seconds
-        numeric temperature_c
+        numeric bandwidth_usage
+        bigint uptime
+        numeric temperature
         datetime recorded_at
     }
 
-    config_changes {
-        int id PK
-        int device_id FK
-        string changed_by
-        string change_type
-        text summary
-        string diff_hash
-        datetime changed_at
-    }
-
     alerts {
-        int id PK
+        int alert_id PK
         int device_id FK
-        string severity
         string alert_type
+        string severity
         text message
         boolean is_active
         datetime created_at
@@ -197,15 +175,14 @@ erDiagram
     }
 
     audit_log {
-        int id PK
-        string user_id
+        int audit_id PK
         text user_question
-        json parsed_intent
-        text sql_executed
+        string detected_intent
+        json filters_used
+        text response_summary
         int row_count
-        int latency_ms
-        text error_message
         datetime created_at
+        string user_id
     }
 ```
 
@@ -225,8 +202,6 @@ erDiagram
 2.  Open `.env` and fill in your Gemini API key:
     ```env
     GEMINI_API_KEY=your_actual_gemini_api_key
-    JWT_SECRET=super_secure_corporate_signing_key_987654321
-    X_API_KEY=noc-dev-secret-key-12345
     ```
 
 ### 🚀 Running the System
@@ -236,7 +211,7 @@ docker compose up --build -d
 ```
 
 This coordinates and runs three containers:
-1.  **`noc_db`**: Postgres database. Automatically runs seeding code on startup to provision roles, configure tables, and seed **50 devices, 4 sites (DFW, ORD, JFK, SFO), and 100+ related interfaces, metrics, and configuration changes**.
+1.  **`noc_db`**: Postgres database. Automatically runs seeding code on startup to provision roles, configure tables, and seed **50 devices (including router R1), packages, ping records, and telemetry alerts**.
 2.  **`noc_backend`**: Uvicorn running the FastAPI web app on port `8000`.
 3.  **`noc_frontend`**: Nginx serving the React SPA on port `80`.
 
@@ -245,15 +220,9 @@ To monitor startup status:
 docker compose logs -f
 ```
 
-Open your browser to:
-- **Frontend App**: `http://localhost`
-- **Backend API Interactive Docs**: `http://localhost:8000/docs`
-
 ---
 
 ## 🛠️ Local Development (Without Docker)
-
-If you prefer to run services locally outside containers:
 
 ### Backend Setup
 1.  Navigate to the backend folder:
@@ -268,7 +237,7 @@ If you prefer to run services locally outside containers:
     # macOS/Linux:
     source .venv/bin/activate
     ```
-3.  Install editable packages & development requirements:
+3.  Install development requirements:
     ```bash
     pip install -r ../req.txt
     ```
@@ -279,7 +248,15 @@ If you prefer to run services locally outside containers:
     DATABASE_URL_AUDIT=postgresql+asyncpg://noc_audit:audit_password_here@localhost:5432/network_noc
     GEMINI_API_KEY=your_gemini_api_key
     ```
-5.  Start the FastAPI server:
+5.  Run database migrations:
+    ```bash
+    .venv\Scripts\alembic.exe upgrade head
+    ```
+6.  Seed the database:
+    ```bash
+    python -m app.db.seed
+    ```
+7.  Start the FastAPI server:
     ```bash
     uvicorn app.main:app --reload --port 8000
     ```
@@ -304,7 +281,7 @@ If you prefer to run services locally outside containers:
 ## 🧪 Testing
 
 ### Running Backend Unit Tests
-The test suite validates intent mappings, configuration options, SQL compilation safety, and endpoint logic using **Pytest**:
+The test suite validates intent mappings, filters, safe query building, and new REST endpoints using **Pytest**:
 
 ```bash
 cd backend
@@ -313,22 +290,26 @@ pytest tests/ -v
 ```
 
 This runs:
-- `test_intent_validation.py`: Verifies Pydantic intent schema checks and out-of-scope filtering.
+- `test_intent_validation.py`: Verifies Pydantic intent schema checks and out-of-scope filters.
 - `test_sql_builder.py`: Verifies that SQLAlchemy Core queries compile properly and map parameters safely.
-- `test_query_api.py`: Integrates and tests the full orchestration loop with LLM mocks.
+- `test_query_api.py`: Integrates and tests the full query pipeline with LLM mocks.
+- `test_endpoints.py`: Verifies health and individual REST endpoint operations.
 
 ---
 
 ## 🧩 Whitelisted Intents
 
-The assistant supports a defined set of user intents. Any query not mapping to these will trigger a safe fallback ("Sorry, I can only help with network telemetry and inventory queries."):
+The assistant supports a defined set of 9 user intents:
 
 1.  **`device_inventory`**: Find inventory lists, search by vendor/type/status/site.
 2.  **`device_status`**: Fetch specific device status, vendor info, hardware model.
-3.  **`active_alerts`**: Retrieve critical/warning active alerts across devices or sites.
-4.  **`device_metrics`**: Check real-time CPU, memory, uptime, temperature.
-5.  **`interface_status`**: Search list of interface connections, speeds, packet loss, or errors.
-6.  **`config_changes`**: Audit recent configuration alterations, audit trail, diff hashes.
+3.  **`package_status`**: Check status and versions of packages on devices.
+4.  **`package_issues`**: Fetch packages that have active issues (`issue_detected = true`).
+5.  **`ping_status`**: Check latency, packet loss, and ping health metrics.
+6.  **`ping_issues`**: Audit packet loss, latency spikes, or offline checks.
+7.  **`network_metrics`**: Check recorded performance metrics (CPU, Memory, Bandwidth, Uptime).
+8.  **`active_alerts`**: Retrieve critical/warning active alerts.
+9.  **`alert_summary`**: Summarize alert counts by severity level.
 
 ---
 
